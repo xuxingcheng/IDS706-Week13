@@ -30,10 +30,10 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_RETENTION_HOURS: 24
-      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
     volumes:
-      - kafka-data:/tmp/kraft-combined-logs
+      - kafka-logs:/var/lib/kafka/data
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
       interval: 20s
@@ -53,6 +53,16 @@ services:
     <<: *worker
     command: ["python", "-m", "weather.consumer"]
 
+  analytics:
+    <<: *worker
+    command: ["python", "-m", "weather.analytics"]
+
+  dashboard:
+    <<: *worker
+    command: ["streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0"]
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+
 volumes:
-  kafka-data:
+  kafka-logs:
   weather-data:

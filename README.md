@@ -1,27 +1,55 @@
 # NYC Airport Weather Stream
 
-This project simulates surface observations at JFK, LaGuardia, Newark, and Teterboro. The airports take turns reporting, with coastal exposure differences, persistent wind, and a shared weather regime that moves among fair, cloudy, shower, and squall conditions. The readings are synthetic.
+**Live dashboard:** [NYC Airport Weather Stream](https://specialties-proudly-vegetables-somebody.trycloudflare.com)
 
-## Start the ingestion pipeline
+The public demo uses a temporary HTTPS tunnel to the running Docker stack. The link is available while the host is awake and Docker and the tunnel are running.
+
+The dashboard shows how visibility and surface gusts change as simulated weather changes across the New York metro area. JFK, LaGuardia, Newark, and Teterboro take turns reporting. A shared weather regime produces stretches of fair, cloudy, shower, and squall conditions. Station exposure affects wind, while squalls tend to bring stronger gusts, more rain, and lower visibility. The readings are synthetic.
+
+## Run locally
+
+From the repository root, with Docker and Docker Compose installed:
 
 ```bash
 docker compose up --build
 ```
 
-The producer sends one observation per second continuously. Kafka routes messages to `airport-weather-observations`. The Kafka key is the airport's ICAO identifier so observations from the same airport go to the same partition and retain their order. The `airport-weather-sqlite-v1` consumer group writes all event fields to the SQLite `observations` table.
+Open [localhost:8501](http://localhost:8501). The page refreshes every two seconds. Allow roughly 35 seconds for the airport gust models to warm up. Use the airport selector to compare observed gusts against the expected gust and alert threshold. The visibility and weather-condition charts show all four airports.
+
+The producer sends a new observation about every second and keeps running until stopped. Copy `.env.example` to `.env` if you want to adjust the event interval or dashboard port. No API keys are needed.
+
+## Pipeline
 
 ```mermaid
 flowchart LR
     A[Synthetic airport observations] --> B[Python producer]
-    B --> C[Apache Kafka]
-    C --> D[Ingest consumer]
+    B --> C[Apache Kafka: airport-weather-observations]
+    C --> D[Ingest consumer group]
+    C --> F[Gust model consumer group]
     D --> E[(SQLite observations)]
+    F --> G[(SQLite gust_analysis)]
+    E --> H[Streamlit dashboard]
+    G --> H
 ```
 
-To check that the database is growing, run this command twice several seconds apart:
+The Kafka key is the airport's ICAO identifier, so each airport's observations stay in the same partition and are read in order. The ingest group, `airport-weather-sqlite-v1`, stores all ten fields in `observations`: event UUID, UTC timestamp, airport, condition, air temperature, relative humidity, sustained wind, gust, visibility, and rain rate. The independent group `airport-weather-gust-model-v1` writes one result per event to `gust_analysis`. Both groups commit Kafka offsets after their database writes. The event UUID makes replays safe.
+
+### Sequential gust model
+
+Each airport has its own exponentially weighted forecast of the next gust and a running estimate of the forecast error. After the first eight readings at an airport, the consumer compares each new gust against the previous forecast plus 2.5 error scales. The error scale has a 4 kt minimum. The model stores the result before moving on to the next reading, and caps each update so a single spike has limited influence on later forecasts. Red diamonds in the gust chart mark flagged readings. A rapid shift into a squall can raise several flags while the forecast catches up. These flags describe changes in the simulated stream.
+
+## Verify the stream
+
+In a 5-minute, 30-second run at the default pace, both SQLite tables grew from 34 to 363 rows. At the end, the gust model had scored 331 observations and flagged 12. The public dashboard count advanced without a manual reload.
+
+Run the following twice, several seconds apart. Both counts should increase independently as their consumers process new observations.
 
 ```bash
-docker compose exec ingest python -c "from weather.db import connect; print(connect().execute('SELECT COUNT(*) FROM observations').fetchone()[0])"
+docker compose exec ingest python -c "from weather.db import connect; db = connect(); print(db.execute('SELECT (SELECT COUNT(*) FROM observations), (SELECT COUNT(*) FROM gust_analysis)').fetchone()[:])"
 ```
 
-Stop the services with `docker compose down`. The named volumes retain Kafka and SQLite data.
+Run the storage and model replay checks with `python -m unittest discover -s tests` after installing `requirements.txt`. Stop the stack with `docker compose down`. The named volumes retain Kafka and SQLite data.
+
+## Hosted setup
+
+Deploy `streamlit_app.py` on Streamlit Community Cloud with Python 3.12. The cloud setup installs Java through `packages.txt`. The first dashboard session starts an Apache Kafka broker on loopback and runs the same producer and both consumers as local processes. The hosted demo stores its database in the app runtime, so a host rebuild can reset its history.
