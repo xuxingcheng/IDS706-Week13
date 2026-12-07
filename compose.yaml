@@ -1,0 +1,58 @@
+name: airport-weather
+
+x-worker: &worker
+  build: .
+  environment:
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    WEATHER_DB: /data/weather.sqlite3
+  volumes:
+    - weather-data:/data
+  depends_on:
+    kafka:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  kafka:
+    image: apache/kafka:4.1.2
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    volumes:
+      - kafka-data:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 20s
+      timeout: 12s
+      retries: 5
+      start_period: 10s
+
+  producer:
+    <<: *worker
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EVENT_INTERVAL_SECONDS: ${EVENT_INTERVAL_SECONDS:-1}
+    volumes: []
+    command: ["python", "-m", "weather.producer"]
+
+  ingest:
+    <<: *worker
+    command: ["python", "-m", "weather.consumer"]
+
+volumes:
+  kafka-data:
+  weather-data:
