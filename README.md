@@ -52,4 +52,4 @@ Run the storage and model replay checks with `python -m unittest discover -s tes
 
 ## Hosted setup
 
-Deploy `streamlit_app.py` on Streamlit Community Cloud with Python 3.12. The cloud setup installs Java through `packages.txt`. The first dashboard session starts an Apache Kafka broker on loopback and runs the same producer and both consumers as local processes. The hosted demo stores its database in the app runtime, so a host rebuild can reset its history.
+Deploy `streamlit_app.py` on Streamlit Community Cloud with Python 3.12. On its first launch, the app downloads and verifies the Apache Kafka and Java 17 runtime archives. It starts a Kafka broker on loopback and runs the same producer and both consumers on the cloud host. The app stores SQLite in its runtime, so a host rebuild can reset its history. Streamlit Community Cloud may put the app to sleep when it is idle. A visitor can wake it from the app page.

@@ -3,6 +3,7 @@
 import atexit
 import hashlib
 import os
+import platform
 import shutil
 import signal
 import subprocess
@@ -23,39 +24,67 @@ SHA512 = (
     "8caa5bf794c5937379721004dfe92025937d238b0faf4eb715529417fd43b491"
 )
 BOOTSTRAP = "127.0.0.1:9092"
+JAVA_TAG = "17.0.21.1+2"
+JAVA_RELEASE = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2"
+JAVA_ARCHIVES = {
+    "x86_64": ("x64", "5a092a0bc21de4c3d855480edd7945be9cfe157b38cdb84dac280511893bb009"),
+    "aarch64": ("aarch64", "ed968eb2cde06ba38c3d957956cab7faced9181aaeebed4904f89e2e6efa8d11"),
+}
 
 
-def install_kafka(root):
-    installed = root / DISTRIBUTION
+def install_archive(root, directory, urls, algorithm, checksum):
+    installed = root / directory
     if installed.is_dir():
         return installed
 
     with tempfile.TemporaryDirectory(dir=root) as temp:
-        archive = Path(temp) / "kafka.tgz"
-        for mirror in ("https://downloads.apache.org", "https://archive.apache.org/dist"):
+        archive = Path(temp) / "download.tar.gz"
+        for url in urls:
             try:
-                with urlopen(f"{mirror}/kafka/{KAFKA_VERSION}/{DISTRIBUTION}.tgz", timeout=30) as response:
+                with urlopen(url, timeout=60) as response:
                     with archive.open("wb") as target:
                         shutil.copyfileobj(response, target)
-                break
+                with archive.open("rb") as package:
+                    if hashlib.file_digest(package, algorithm).hexdigest() != checksum:
+                        raise ValueError("checksum did not match")
             except (URLError, TimeoutError) as exc:
-                print(f"Kafka download from {mirror} failed: {exc}", flush=True)
+                print(f"Download failed for {url}: {exc}", flush=True)
+            except ValueError as exc:
+                print(f"Verification failed for {url}: {exc}", flush=True)
+            else:
+                break
         else:
-            raise RuntimeError("Could not download the Apache Kafka distribution")
+            raise RuntimeError(f"Could not download and verify {directory}")
 
-        with archive.open("rb") as package:
-            digest = hashlib.file_digest(package, "sha512").hexdigest()
-        if digest != SHA512:
-            raise RuntimeError("Apache Kafka distribution did not match the pinned SHA-512 digest")
         with tarfile.open(archive) as package:
             package.extractall(temp, filter="data")
-        (Path(temp) / DISTRIBUTION).rename(installed)
+        (Path(temp) / directory).rename(installed)
 
     return installed
 
 
+def java_environment(root):
+    build = JAVA_ARCHIVES.get(platform.machine())
+    if sys.platform != "linux" or build is None:
+        return {}
+
+    arch, checksum = build
+    name = f"OpenJDK17U-jre_{arch}_linux_hotspot_17.0.21.1_2.tar.gz"
+    java = install_archive(root, f"jdk-{JAVA_TAG}-jre", [f"{JAVA_RELEASE}/{name}"], "sha256", checksum)
+    return {"JAVA_HOME": str(java)}
+
+
 def broker_command(root, env):
-    kafka = install_kafka(root)
+    kafka = install_archive(
+        root,
+        DISTRIBUTION,
+        [
+            f"https://downloads.apache.org/kafka/{KAFKA_VERSION}/{DISTRIBUTION}.tgz",
+            f"https://archive.apache.org/dist/kafka/{KAFKA_VERSION}/{DISTRIBUTION}.tgz",
+        ],
+        "sha512",
+        SHA512,
+    )
     broker_data = root / "broker-data"
     properties = root / "broker.properties"
     properties.write_text(f"""process.roles=broker,controller
@@ -100,7 +129,7 @@ def supervise():
     signal.signal(signal.SIGTERM, shutdown)
     root = database_path().resolve().parent / "hosted-kafka"
     root.mkdir(parents=True, exist_ok=True)
-    env = os.environ | {
+    env = os.environ | java_environment(root) | {
         "KAFKA_BOOTSTRAP_SERVERS": BOOTSTRAP,
         "KAFKA_HEAP_OPTS": "-Xms96m -Xmx192m",
         "KAFKA_OPTS": "-XX:ActiveProcessorCount=2",
