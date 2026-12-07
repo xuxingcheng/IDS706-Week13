@@ -3,114 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A saved run of the NYC airport weather streaming pipeline.">
+  <meta http-equiv="refresh" content="0; url=https://ids706-week13-kiab5agnx5tddspjd2jwft.streamlit.app/">
   <title>NYC Airport Weather Stream</title>
-  <style>
-    :root {
-      color-scheme: light;
-      color: #142b3c;
-      background: #eef4f8;
-      font-family: system-ui, sans-serif;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    header { background: #123545; color: #fff; }
-    header > div, main, footer { width: min(72rem, calc(100% - 2rem)); margin: auto; }
-    header > div { padding: 2.75rem 0 2.25rem; }
-    h1, h2, p { margin: 0; }
-    h1 { font-size: clamp(2rem, 5vw, 3.4rem); letter-spacing: -.045em; line-height: 1.05; }
-    header p { color: #d7e9ee; margin-top: 1rem; line-height: 1.55; }
-    main { padding-top: 1.25rem; }
-    .metrics, .chart-grid { display: grid; gap: 1rem; margin: 0 0 1rem; }
-    .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .panel { min-width: 0; background: #fff; padding: 1.2rem; border: 1px solid #d5e1e8; border-radius: .75rem; }
-    dt { color: #365769; font-size: .9rem; }
-    dd { margin: .35rem 0 0; font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 700; }
-    h2 { font-size: 1.2rem; }
-    .gusts { margin-bottom: 1rem; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; }
-    label { font-size: .93rem; }
-    select { font: inherit; color: inherit; padding: .35rem .5rem; border: 1px solid #829ba7; border-radius: .35rem; background: #fff; }
-    .plot { display: block; margin-top: .7rem; }
-    .plot img { display: block; width: 100%; height: auto; }
-    .note, footer { color: #365769; font-size: .93rem; line-height: 1.55; }
-    .note { margin-top: .6rem; }
-    footer { padding: .25rem 0 1.65rem; }
-    a { color: #07676c; }
-    a:focus-visible, select:focus-visible { outline: 3px solid #087e83; outline-offset: 3px; }
-    @media (max-width: 46rem) { .chart-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 36rem) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>NYC Airport Weather Stream</h1>
-      <p><strong>Saved dashboard snapshot</strong> · Dec 7, 2026 · 07:06:43–07:12:46 UTC<br>
-        Simulated weather observations from JFK, LaGuardia, Newark, and Teterboro.</p>
-    </div>
-  </header>
   <main>
-    <dl class="metrics" aria-label="Snapshot metrics">
-      <div class="panel"><dt>Observations stored</dt><dd>363</dd></div>
-      <div class="panel"><dt>Airports reporting</dt><dd>4</dd></div>
-      <div class="panel"><dt>Peak gust</dt><dd>40.9 kt</dd></div>
-      <div class="panel"><dt>Gust anomalies</dt><dd>12</dd></div>
-    </dl>
-
-    <section class="panel gusts" aria-labelledby="gust-title">
-      <div class="toolbar">
-        <h2 id="gust-title">Gusts and anomaly threshold</h2>
-        <label for="airport">Airport
-          <select id="airport">
-            <option value="kjfk">KJFK · JFK</option>
-            <option value="klga">KLGA · LaGuardia</option>
-            <option value="kewr">KEWR · Newark</option>
-            <option value="kteb">KTEB · Teterboro</option>
-          </select>
-        </label>
-      </div>
-      <a class="plot" id="gust-link" href="assets/gust-kjfk.png">
-        <img id="gust-chart" src="assets/gust-kjfk.png"
-             alt="Full-size gust chart for KJFK, showing observed gusts, expected gusts, and the anomaly threshold over time.">
-      </a>
-      <p class="note">Red diamonds mark gusts at or above the adaptive threshold. Select a chart to open it at full size.</p>
-    </section>
-
-    <div class="chart-grid">
-      <section class="panel" aria-labelledby="visibility-title">
-        <h2 id="visibility-title">Visibility by airport</h2>
-        <a class="plot" href="assets/visibility.png">
-          <img src="assets/visibility.png" alt="Full-size chart of visibility in kilometers over time at all four airports.">
-        </a>
-      </section>
-      <section class="panel" aria-labelledby="conditions-title">
-        <h2 id="conditions-title">Weather conditions by airport</h2>
-        <a class="plot" href="assets/conditions.png">
-          <img src="assets/conditions.png" alt="Full-size chart of the number of observations by weather condition at each airport.">
-        </a>
-      </section>
-    </div>
+    <h1>NYC Airport Weather Stream</h1>
+    <p><a href="https://ids706-week13-kiab5agnx5tddspjd2jwft.streamlit.app/">Open the live Streamlit dashboard</a></p>
   </main>
-  <footer>
-    <p>The observations and gust forecasts were exported from the pipeline’s SQLite tables.
-      <a href="https://github.com/xuxingcheng/IDS706-Week13">Source code and live Streamlit setup</a>.</p>
-  </footer>
-  <script>
-    const airport = document.getElementById("airport");
-    const gustLink = document.getElementById("gust-link");
-    const gustChart = document.getElementById("gust-chart");
-
-    function showAirport() {
-      const source = "assets/gust-" + airport.value + ".png";
-      gustLink.href = source;
-      gustChart.src = source;
-      gustChart.alt = "Full-size gust chart for " + airport.value.toUpperCase()
-        + ", showing observed gusts, expected gusts, and the anomaly threshold over time.";
-    }
-    airport.addEventListener("change", showAirport);
-    showAirport();
-  </script>
 </body>
 </html>
