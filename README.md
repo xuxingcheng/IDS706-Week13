@@ -1,8 +1,8 @@
 # NYC Airport Weather Stream
 
-**Live dashboard:** [NYC Airport Weather Stream](https://specialties-proudly-vegetables-somebody.trycloudflare.com)
+**Public dashboard:** [NYC Airport Weather Stream](https://xuxingcheng.github.io/IDS706-Week13/)
 
-The public demo uses a temporary HTTPS tunnel to the running Docker stack. The link is available while the host is awake and Docker and the tunnel are running.
+The public site is a saved snapshot of 363 observations from the Kafka run. It shows the three dashboard charts and the gust model’s results without requiring Docker or Kafka to be running. Use the local setup below to see new observations arrive in Streamlit.
 
 The dashboard shows how visibility and surface gusts change as simulated weather changes across the New York metro area. JFK, LaGuardia, Newark, and Teterboro take turns reporting. A shared weather regime produces stretches of fair, cloudy, shower, and squall conditions. Station exposure affects wind, while squalls tend to bring stronger gusts, more rain, and lower visibility. The readings are synthetic.
 
